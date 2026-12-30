@@ -1,0 +1,14 @@
+version = 0.1
+
+[default.global.parameters]
+stack_name = "uma"
+
+[default.validate.parameters]
+lint = true
+
+[default.deploy.parameters]
+template_file = "template.yaml"
+resolve_s3 = true
+capabilities = "CAPABILITY_IAM"
+confirm_changeset = true
+fail_on_empty_changeset = false
