@@ -1,0 +1,19 @@
+{
+  "skills": {
+    "aws-lambda-web-functions": {
+      "commit": "64a93ccb6955e4c140973fdab77910f515a9c7c9",
+      "computedHash": "aa720c8a2c4ff64610d83dc547868e419d458cc9c274ac73993494b35068f6f6",
+      "skillPath": "skills/specialized-skills/serverless-skills/aws-lambda-web-functions/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    },
+    "aws-serverless": {
+      "commit": "64a93ccb6955e4c140973fdab77910f515a9c7c9",
+      "computedHash": "22a61ffaac9f88d6e389599c02d97343aaf8f97c12bbc96563fb552e5ad2d9f3",
+      "skillPath": "skills/core-skills/aws-serverless/SKILL.md",
+      "source": "aws/agent-toolkit-for-aws",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

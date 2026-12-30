@@ -1,23 +1,99 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
-Description: Sample lambda function
+Description: HTTP API and queue worker on AWS Lambda
 
-# More info about Globals: https://github.com/awslabs/serverless-application-model/blob/master/docs/globals.rst
-Globals:
-  Function:
-    Timeout: 3
+Parameters:
+  ApiAuthType:
+    Description: IamAuth accepts only signed requests. ApplicationManaged makes the API public.
+    Type: String
+    Default: IamAuth
+    AllowedValues: [IamAuth, ApplicationManaged]
+  WorkerArchitecture:
+    Description: Use x86_64 only for `sam local invoke` on a computer with an Intel processor.
+    Type: String
+    Default: arm64
+    AllowedValues: [arm64, x86_64]
 
 Resources:
-  HelloWorldFunction:
-    Type: AWS::Serverless::Function # More info about Function Resource: https://github.com/awslabs/serverless-application-model/blob/master/versions/2016-10-31.md#awsserverlessfunction
+  ApiFunction:
+    Type: AWS::Serverless::WebFunction
     Properties:
-      CodeUri: built/
-      Handler: app.lambdaHandler
-      Runtime: nodejs20.x
-      Architectures:
-        - x86_64
+      FunctionName: !Sub ${AWS::StackName}-api
+      Runtime: nodejs26.x
+      CodeUri: dist/api/
+      EntryPoint: index.mjs
+      AuthType: !Ref ApiAuthType
+      ScalingConfig:
+        MaxEnvironments: 10
+      ThrottleConfig:
+        RateLimit: 100
+      LoggingConfig:
+        LogGroup: !Ref ApiLogGroup
+      EnvironmentVariables:
+        GREETING_QUEUE_URL: !Ref GreetingQueue
+
+  ApiQueuePolicy:
+    Type: AWS::IAM::RolePolicy
+    Properties:
+      RoleName: !Ref ApiFunctionRole
+      PolicyName: send-greetings
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sqs:SendMessage
+            Resource: !GetAtt GreetingQueue.Arn
+
+  ApiLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      # `sam logs` finds the logs of a Web Function only in the group with this name.
+      LogGroupName: !Sub /aws/lambda/web/${AWS::StackName}-api
+      RetentionInDays: 14
+
+  WorkerFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs26.x
+      Architectures: [!Ref WorkerArchitecture]
+      CodeUri: dist/worker/
+      Handler: index.handler
+      MemorySize: 512
+      Timeout: 10
+      LoggingConfig:
+        LogFormat: JSON
+        LogGroup: !Ref WorkerLogGroup
+      Events:
+        Greetings:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt GreetingQueue.Arn
+            FunctionResponseTypes: [ReportBatchItemFailures]
+            ScalingConfig:
+              MaximumConcurrency: 10
+
+  WorkerLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+
+  GreetingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      VisibilityTimeout: 60
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt GreetingDeadLetterQueue.Arn
+        maxReceiveCount: 5
+
+  GreetingDeadLetterQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      MessageRetentionPeriod: 1209600
 
 Outputs:
-  HelloWorldFunction:
-    Description: "Hello World Lambda Function ARN"
-    Value: !GetAtt HelloWorldFunction.Arn
+  ApiUrl:
+    Value: !Sub https://${ApiFunctionEndpoint.DomainName}
+  GreetingQueueUrl:
+    Value: !Ref GreetingQueue
+  GreetingDeadLetterQueueUrl:
+    Value: !Ref GreetingDeadLetterQueue
